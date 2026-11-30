@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "HaemaTrust: A Trustworthy Agentic AI Pathway for Diagnostic Haematopathology"
+type: software
+version: 1.0.0
+date-released: 2026-11-30
+license: MIT
+repository-code: "https://github.com/Muthuuk/HaemaTrust"
+authors:
+  - family-names: Ramachandran
+    given-names: Muthu
+    orcid: "https://orcid.org/0000-0002-5303-3100"
+    affiliation: "Forti5 Technologies Ltd, UK; CAIDS, University of South Africa (UNISA)"
+keywords:
+  - haematopathology
+  - agentic AI
+  - trustworthy AI
+  - conformal prediction
+  - clinical decision support

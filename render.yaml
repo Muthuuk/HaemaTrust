@@ -1,0 +1,15 @@
+# Render Blueprint: free web service for the HaemaTrust Gradio demo.
+# The build step downloads the public datasets and trains the tools once,
+# so the app starts quickly and does not retrain on every restart.
+services:
+  - type: web
+    name: haematrust
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python -c "from haematrust.tools import build_tools; build_tools()"
+    startCommand: python app/app.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: MPLBACKEND
+        value: Agg

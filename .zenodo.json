@@ -1,0 +1,11 @@
+{
+  "title": "HaemaTrust: A Trustworthy Agentic AI Pathway for Diagnostic Haematopathology",
+  "upload_type": "software",
+  "description": "Research prototype (not a medical device). Multi-agent AI pathway for diagnostic haematopathology: full blood count triage, blood-film cell identification, genomic lineage calling, WHO-HAEM5/ICC-aligned integrated diagnosis, ELN 2022-aligned treatment planning and MGUS monitoring, with calibration, conformal deferral, drift and fairness checks, clinician sign-off and a hash-chained audit log. Reproduces all results of the ABH 2027 paper on five public datasets.",
+  "creators": [
+    {"name": "Ramachandran, Muthu", "affiliation": "Forti5 Technologies Ltd, UK; CAIDS, University of South Africa (UNISA)", "orcid": "0000-0002-5303-3100"}
+  ],
+  "license": "MIT",
+  "keywords": ["haematopathology", "agentic AI", "trustworthy AI", "conformal prediction", "clinical decision support", "acute myeloid leukaemia"],
+  "access_right": "open"
+}
