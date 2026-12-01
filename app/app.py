@@ -174,6 +174,11 @@ def evidence_table():
     return pd.DataFrame(rows, columns=["Tool", "What it predicts", "Tested performance", "Safety behaviour"])
 
 
+# Shared clinician feedback form for all five AI agent apps; this link pre-selects "HaemaTrust" in question 1.
+FEEDBACK_FORM_URL = ("https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=avQQIp-I0UecSYeCHmv1UQ3bz4pAts1IrL2vItohW7FUM1FKN0JERjNON0lPSEpMWU5CSFVDSzY1VS4u"
+                     "&r2f3eb0c5080a474b989b28d08591d169=%22HaemaTrust%22")
+
+
 def feedback_text(role, useful, clear, best, missing, would_use):
     return (f"Subject: HaemaTrust evaluation feedback\n\nRole: {role}\nUsefulness (1-5): {useful}\nClarity (1-5): {clear}\n"
             f"Most useful feature: {best}\nWhat a real tool would need / what is missing: {missing}\n"
@@ -207,7 +212,7 @@ Each agent does one job, explains its result, says how sure it is, and passes th
 3. Try at least scenarios **1, 2, 4, 5 and 10** (10 runs every agent on one patient).
 4. Go to **Clinician sign-off**, approve or amend the case, then press **Tamper test**.
 5. Optional: change the numbers yourself in **Try your own case**.
-6. Tell us what you think in the **Feedback** tab.
+6. Tell us what you think: press **Give feedback** in the **Feedback** tab (a short anonymous Microsoft Form).
 
 *AML cases take about 10-30 seconds because the planner recalculates its uncertainty 100 times.*
 
@@ -316,16 +321,21 @@ with gr.Blocks(**BLOCKS_KW) as demo:
                 rb = gr.Button("Calculate", variant="primary"); ro = gr.Markdown()
                 rb.click(roi_view, [a, b, c, d], ro)
             with gr.Tab("8. Feedback", id="fb"):
-                gr.Markdown("Your view matters most on **usefulness** and **what a real tool would need**.")
-                role = gr.Dropdown(["Haematologist", "Biomedical scientist", "GP", "Other clinician", "Researcher", "Other"], label="Your role")
-                useful = gr.Slider(1, 5, 3, step=1, label="How useful could this be? (1 not at all, 5 very)")
-                clear = gr.Slider(1, 5, 3, step=1, label="How clear was it to use? (1 confusing, 5 very clear)")
-                best = gr.Textbox(label="Most useful feature")
-                missing = gr.Textbox(label="What would a real tool need? What is missing?", lines=3)
-                would = gr.Radio(["Yes", "Maybe", "No"], label="Would you use a validated version in practice?")
-                fb = gr.Button("Prepare my feedback", variant="primary")
-                fb_out = gr.Textbox(label="Copy this and email it", lines=10)
-                fb.click(feedback_text, [role, useful, clear, best, missing, would], fb_out)
+                gr.Markdown("Your view matters most on **usefulness** and **what a real tool would need**. "
+                            "The short feedback form takes about 5-10 minutes, is anonymous and opens in a new tab "
+                            "with HaemaTrust already selected. Please do not enter any patient information.")
+                gr.Button("💬 Give feedback (Microsoft Form)", link=FEEDBACK_FORM_URL, variant="primary",
+                          elem_classes=["jump", "go3d"])
+                with gr.Accordion("Can't open Microsoft Forms? Prepare an email instead", open=False):
+                    role = gr.Dropdown(["Haematologist", "Biomedical scientist", "GP", "Other clinician", "Researcher", "Other"], label="Your role")
+                    useful = gr.Slider(1, 5, 3, step=1, label="How useful could this be? (1 not at all, 5 very)")
+                    clear = gr.Slider(1, 5, 3, step=1, label="How clear was it to use? (1 confusing, 5 very clear)")
+                    best = gr.Textbox(label="Most useful feature")
+                    missing = gr.Textbox(label="What would a real tool need? What is missing?", lines=3)
+                    would = gr.Radio(["Yes", "Maybe", "No"], label="Would you use a validated version in practice?")
+                    fb = gr.Button("Prepare my feedback", variant="primary")
+                    fb_out = gr.Textbox(label="Copy this and email it", lines=10)
+                    fb.click(feedback_text, [role, useful, clear, best, missing, would], fb_out)
         # jump buttons: top bar and Start-page cards switch tabs; quick-start cards also load and run a scenario
         for k, b in nav.items():
             b.click(lambda k=k: gr.Tabs(selected=k), None, tabs)
