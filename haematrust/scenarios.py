@@ -120,12 +120,12 @@ def describe(entry: dict) -> str:
     if a == "fbc_triage":
         s = p["prediction_set"]
         conf = f"confident: {s[0]}" if len(s) == 1 else ("not confident in any single pattern" if not s else "could be: " + " or ".join(s))
-        return f"best guess {p['label']} (p={p['probability']:.2f}); {conf}" + ("; input looks unusual" if p["ood"] else "")
+        return f"best guess {p['label']} ({p['probability']:.0%} sure); {conf}" + ("; input looks unusual" if p["ood"] else "")
     if a == "cell_identification":
         c = p["counts"]
         return f"RBC {c['RBC']}, WBC {c['WBC']}, platelets {c['Platelets']}; low-confidence cells {p['low_confidence_cells']}"
     if a == "lineage_call":
-        return f"{p['subtype']} (probability of AML {p['p_aml']:.2f})"
+        return f"{p['subtype']} ({p['p_aml']:.0%} chance it is AML)"
     if a == "working_diagnosis":
         return "; ".join(p["dx"])[:160]
     if a == "route":

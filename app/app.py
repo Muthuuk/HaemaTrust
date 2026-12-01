@@ -5,7 +5,11 @@ that this is a research tool, not for use on real patients.
 Version 1.1 adds what evaluators asked for: a "Start here" guide, ten guided
 scenarios with expected-versus-actual results, a plain-language step-by-step
 view of what each agent did, readable model evidence, a tamper test for the
-audit log, and a feedback form."""
+audit log, and a feedback form.
+
+Version 1.2 adds raised jump buttons (top bar and Start page), a Datasets tab
+(source, size, link, why chosen, where used, limits), the dataset behind every
+scenario, help text under every input box and hover/tap tips on result terms."""
 from __future__ import annotations
 import os, sys
 from pathlib import Path
@@ -17,12 +21,30 @@ from haematrust.agents import Case, HaemaTrustOrchestrator, DISCLAIMER
 from haematrust.data import FBC_FEATURES
 from haematrust.scenarios import SCENARIOS, build_case, describe, STEP_TEXT, film_crops
 from haematrust import roi
+from haematrust.guide import INPUT_HELP, GLOSSARY, add_tips, tip, datasets_md, data_behind, glossary_md
 
 TOOLS = build_tools()
 ORCH = HaemaTrustOrchestrator(TOOLS)
 STATE = {}
-CSS = ("body, .gradio-container {font-size: 18px !important;} h1 {font-size: 30px !important;} "
-       "button {font-size: 18px !important;} .look {background:#DDF1EF; padding:12px; border-radius:8px;}")
+CSS = """
+body, .gradio-container {font-size: 18px !important;} h1 {font-size: 30px !important;}
+button {font-size: 18px !important;} .look {background:#DDF1EF; padding:12px; border-radius:8px;}
+/* raised "3D" jump buttons: a darker bottom edge and shadow that press down on click */
+.jump button, button.jump {background: linear-gradient(#ffffff, #e8f3f2) !important; color: #0b4f4a !important;
+  border: 1px solid #9cc9c4 !important; border-bottom: 5px solid #2a7f77 !important; border-radius: 12px !important;
+  box-shadow: 0 4px 8px rgba(0,0,0,.18) !important; font-weight: 600 !important; transition: transform .08s, box-shadow .08s;}
+button.jump:hover {transform: translateY(-2px); box-shadow: 0 7px 12px rgba(0,0,0,.22) !important;}
+button.jump:active {transform: translateY(3px); border-bottom-width: 2px !important; box-shadow: 0 1px 2px rgba(0,0,0,.2) !important;}
+button.card {min-height: 110px !important; white-space: pre-line !important; text-align: left !important; font-size: 17px !important;}
+button.go3d {background: linear-gradient(#ff9a4d, #f36f12) !important; color: #fff !important; border-bottom: 5px solid #b24c05 !important;}
+/* hover (desktop) or tap (phone) tips on result words */
+.tip {border-bottom: 2px dotted #2a7f77; cursor: help; position: relative; white-space: nowrap;}
+.tip::after {content: "i"; display: inline-block; margin-left: 3px; width: 1.1em; height: 1.1em; line-height: 1.1em; text-align: center; border-radius: 50%; background: #2a7f77; color: #fff; font-size: 70%; font-weight: bold; font-style: normal;}
+.tipbox {display: none; position: absolute; left: 0; top: 1.6em; z-index: 50; width: 280px; white-space: normal;
+  background: #0b4f4a; color: #fff; padding: 8px 10px; border-radius: 8px; font-size: 15px; font-weight: normal;
+  box-shadow: 0 4px 10px rgba(0,0,0,.25);}
+.tip:hover .tipbox, .tip:focus .tipbox {display: block;}
+"""
 FEEDBACK_EMAIL = "muthu.ramachandran@forti5.tech"
 FBC_HELP = {"WBC": "white cells x10^9/L", "LYMp": "lymphocytes %", "NEUTp": "neutrophils %", "LYMn": "lymphocytes x10^9/L",
             "NEUTn": "neutrophils x10^9/L", "RBC": "red cells x10^12/L", "HGB": "haemoglobin g/dL", "HCT": "haematocrit %",
@@ -63,14 +85,16 @@ def _finish(case, report, log, expected=None):
                  + ("✅ behaved as expected" if ok else "❌ did not match - please report this"))
     head += "\n\n#### Safety flags\n" + _flags_md(case)
     head += "\n\n*Next: open the **Clinician sign-off** tab to approve, amend or reject this draft.*"
-    return head, report, _steps_table(log)
+    head += "\n\n*Hover over (or tap) a dotted word to see what it means.*"
+    return add_tips(head), report, _steps_table(log)
 
 
 # ------------------------------------------------------------------ callbacks
 def scenario_info(name):
     sc = SCENARIOS[name]
     return (f"**The case:** {sc['what']}\n\n**What it demonstrates:** {sc['shows']}\n\n"
-            f"<div class='look'><b>What to look for:</b> {sc['look']}</div>")
+            f"<div class='look'><b>What to look for:</b> {sc['look']}</div>\n\n"
+            f"**Data behind this case:** {data_behind([k for k in ('fbc', 'film', 'aml', 'mgus') if sc.get(k)])}")
 
 
 def run_scenario(name):
@@ -159,7 +183,6 @@ def feedback_text(role, useful, clear, best, missing, would_use):
 
 # ------------------------------------------------------------------ layout
 START_MD = f"""
-# HaemaTrust: trustworthy AI support for blood-disease diagnosis
 
 **What it is.** HaemaTrust is a research demonstration of a team of AI "agents" that follows the normal laboratory
 pathway for blood disorders: **blood count → blood film → genetics → diagnosis → treatment plan → monitoring**.
@@ -178,7 +201,7 @@ Each agent does one job, explains its result, says how sure it is, and passes th
 | Monitoring | MGUS risk tier and follow-up interval; MRD schedule for AML | Scenarios 8, 9 |
 | Governance | tamper-evident record of every step and every human decision | Sign-off tab |
 
-### How to evaluate it in 10 minutes
+### How to evaluate it in 10 minutes (or use the buttons above)
 1. Open **Guided scenarios**, pick a scenario, read *What to look for*, then press **Run scenario**.
 2. Check the **Expected / Result** line, the safety flags and the **step-by-step** table.
 3. Try at least scenarios **1, 2, 4, 5 and 10** (10 runs every agent on one patient).
@@ -205,72 +228,113 @@ with gr.Blocks(**BLOCKS_KW) as demo:
         agree = gr.Checkbox(label="I understand this is a research tool and will not use it on real patients")
         go = gr.Button("Continue", variant="primary")
     with tool:
-        with gr.Tab("1. Start here"):
-            gr.Markdown(START_MD)
-        with gr.Tab("2. Guided scenarios"):
-            gr.Markdown("Pick a ready-made case. Each one shows a different capability and tells you what to look for.")
-            sc_name = gr.Dropdown(list(SCENARIOS), value=FIRST, label="Scenario")
-            sc_info = gr.Markdown(scenario_info(FIRST))
-            sc_run = gr.Button("Run scenario", variant="primary")
-            sc_out = gr.Markdown()
-            sc_steps = gr.Dataframe(label="Step by step: what each agent did", wrap=True)
-            sc_report = gr.Textbox(label="Draft report for the clinician", lines=14)
-            sc_name.change(scenario_info, sc_name, sc_info)
-            sc_run.click(run_scenario, sc_name, [sc_out, sc_report, sc_steps])
-        with gr.Tab("3. Try your own case"):
-            gr.Markdown("Tick the parts of the pathway to include, change any values, then press **Run agents**. "
-                        "Ticking everything runs the whole pathway on one patient.")
-            with gr.Row():
-                use_fbc = gr.Checkbox(True, label="Blood count"); use_film = gr.Checkbox(False, label="Blood film image")
-                use_aml = gr.Checkbox(False, label="AML genetics + treatment"); use_mgus = gr.Checkbox(False, label="MGUS monitoring")
-            with gr.Accordion("Blood count values (pre-filled with scenario 1)", open=True):
-                ex = SCENARIOS[FIRST]["fbc"]
+        with gr.Row(elem_classes=["navbar"]):
+            nav = {k: gr.Button(lbl, size="sm", min_width=90, elem_classes=["jump"]) for k, lbl in
+                   [("start", "🏠 Start"), ("scen", "🧪 Scenarios"), ("own", "✏️ Own case"), ("sign", "✍️ Sign-off"),
+                    ("evid", "📊 Evidence"), ("data", "🗂️ Datasets"), ("roi", "💷 ROI"), ("fb", "💬 Feedback")]}
+        with gr.Tabs(selected="start") as tabs:
+            with gr.Tab("1. Start here", id="start"):
+                gr.Markdown("# HaemaTrust: trustworthy AI support for blood-disease diagnosis\n"
+                            "**Press a button to jump straight to a feature**, or scroll down for the full guide. "
+                            "The bar at the very top also jumps to any feature from any page.")
                 with gr.Row():
-                    fbc_inputs = [gr.Number(value=ex[f], label=f"{f} ({FBC_HELP[f]})", min_width=160) for f in FBC_FEATURES]
-            with gr.Row():
-                flt3 = gr.Dropdown(["A", "B", "C"], value="C", label="FLT3 mutation burden (A low, C high)")
-                sex = gr.Radio(["Female", "Male"], value="Male", label="Sex")
-            with gr.Row():
-                age = gr.Number(72, label="Age (MGUS)"); hgb = gr.Number(11.8, label="Haemoglobin g/dL (MGUS)")
-                creat = gr.Number(1.1, label="Creatinine mg/dL (MGUS)"); mspike = gr.Number(1.9, label="M-spike g/dL (MGUS)")
-            own_run = gr.Button("Run agents", variant="primary")
-            own_out = gr.Markdown()
-            own_steps = gr.Dataframe(label="Step by step: what each agent did", wrap=True)
-            own_report = gr.Textbox(label="Draft report for the clinician", lines=14)
-            own_run.click(run_own, [use_fbc, use_film, use_aml, use_mgus, *fbc_inputs, flt3, sex, age, hgb, creat, mspike],
-                          [own_out, own_report, own_steps])
-        with gr.Tab("4. Clinician sign-off"):
-            gr.Markdown("The AI only drafts. A named clinician must approve, amend or reject the most recent case. "
-                        "Every decision is added to the tamper-evident record.")
-            who = gr.Textbox(label="Responsible clinician"); dec = gr.Radio(["approve", "amend", "reject"], value="approve", label="Decision")
-            note = gr.Textbox(label="Note (e.g. reason for amending)")
-            btn = gr.Button("Record decision", variant="primary"); out = gr.Markdown()
-            signed_steps = gr.Dataframe(label="Updated record", wrap=True)
-            btn.click(sign, [who, dec, note], [out, signed_steps])
-            gr.Markdown("#### Tamper test\nSee what happens if someone secretly edits the record afterwards.")
-            tbtn = gr.Button("Run tamper test"); tout = gr.Markdown()
-            tbtn.click(tamper, None, tout)
-        with gr.Tab("5. Model evidence"):
-            gr.Markdown("How each tool performed on public test data (details in the ABH 2027 paper and on GitHub).")
-            gr.Dataframe(evidence_table(), wrap=True)
-        with gr.Tab("6. ROI calculator"):
-            gr.Markdown("Estimate the savings for a laboratory. All defaults are assumptions; change them to your own figures.")
-            a = gr.Slider(0.05, 0.25, 0.12, label="Share of blood counts needing a manual film")
-            b = gr.Slider(0.1, 0.7, 0.4, label="Time saved per film with AI pre-classification")
-            c = gr.Number(150000, label="Set-up cost (£)"); d = gr.Number(100000, label="Annual running cost (£)")
-            rb = gr.Button("Calculate", variant="primary"); ro = gr.Markdown()
-            rb.click(roi_view, [a, b, c, d], ro)
-        with gr.Tab("7. Feedback"):
-            gr.Markdown("Your view matters most on **usefulness** and **what a real tool would need**.")
-            role = gr.Dropdown(["Haematologist", "Biomedical scientist", "GP", "Other clinician", "Researcher", "Other"], label="Your role")
-            useful = gr.Slider(1, 5, 3, step=1, label="How useful could this be? (1 not at all, 5 very)")
-            clear = gr.Slider(1, 5, 3, step=1, label="How clear was it to use? (1 confusing, 5 very clear)")
-            best = gr.Textbox(label="Most useful feature")
-            missing = gr.Textbox(label="What would a real tool need? What is missing?", lines=3)
-            would = gr.Radio(["Yes", "Maybe", "No"], label="Would you use a validated version in practice?")
-            fb = gr.Button("Prepare my feedback", variant="primary")
-            fb_out = gr.Textbox(label="Copy this and email it", lines=10)
-            fb.click(feedback_text, [role, useful, clear, best, missing, would], fb_out)
+                    q_full = gr.Button("▶ Run the full patient journey\nEvery agent on one patient (scenario 10)",
+                                       elem_classes=["jump", "card", "go3d"])
+                    q_unsure = gr.Button("▶ See the AI say \"I'm not sure\"\nBorderline blood count (scenario 2)",
+                                         elem_classes=["jump", "card", "go3d"])
+                    q_safe = gr.Button("▶ See a safety rule beat the AI\nPlatelets of 12 (scenario 4)",
+                                       elem_classes=["jump", "card", "go3d"])
+                with gr.Row():
+                    c_scen = gr.Button("🧪 Guided scenarios\n10 ready-made cases with expected results", elem_classes=["jump", "card"])
+                    c_own = gr.Button("✏️ Try your own case\nChange the blood values yourself", elem_classes=["jump", "card"])
+                    c_sign = gr.Button("✍️ Clinician sign-off\nApprove a draft and test tamper-proofing", elem_classes=["jump", "card"])
+                with gr.Row():
+                    c_evid = gr.Button("📊 Model evidence\nHow accurate each tool was", elem_classes=["jump", "card"])
+                    c_data = gr.Button("🗂️ Datasets\nWhere the data came from and why", elem_classes=["jump", "card"])
+                    c_roi = gr.Button("💷 ROI calculator\nSavings for a laboratory", elem_classes=["jump", "card"])
+                gr.Markdown(START_MD)
+            with gr.Tab("2. Guided scenarios", id="scen"):
+                gr.Markdown("Pick a ready-made case. Each one shows a different capability and tells you what to look for.")
+                sc_name = gr.Dropdown(list(SCENARIOS), value=FIRST, label="Scenario")
+                sc_info = gr.Markdown(scenario_info(FIRST))
+                sc_run = gr.Button("Run scenario", variant="primary")
+                sc_out = gr.Markdown()
+                sc_steps = gr.Dataframe(label="Step by step: what each agent did", wrap=True)
+                sc_report = gr.Textbox(label="Draft report for the clinician", lines=14)
+                with gr.Accordion("What do these words mean? (glossary)", open=False):
+                    gr.Markdown(glossary_md())
+                sc_name.change(scenario_info, sc_name, sc_info)
+                sc_run.click(run_scenario, sc_name, [sc_out, sc_report, sc_steps])
+            with gr.Tab("3. Try your own case", id="own"):
+                gr.Markdown("Tick the parts of the pathway to include, change any values, then press **Run agents**. "
+                            "Ticking everything runs the whole pathway on one patient.")
+                with gr.Row():
+                    use_fbc = gr.Checkbox(True, label="Blood count"); use_film = gr.Checkbox(False, label="Blood film image")
+                    use_aml = gr.Checkbox(False, label="AML genetics + treatment"); use_mgus = gr.Checkbox(False, label="MGUS monitoring")
+                with gr.Accordion("Blood count values (pre-filled with scenario 1)", open=True):
+                    ex = SCENARIOS[FIRST]["fbc"]
+                    with gr.Row():
+                        fbc_inputs = [gr.Number(value=ex[f], label=f"{f} ({FBC_HELP[f]})", info=INPUT_HELP[f], min_width=160) for f in FBC_FEATURES]
+                with gr.Row():
+                    flt3 = gr.Dropdown(["A", "B", "C"], value="C", label="FLT3 mutation burden (A low, C high)", info=INPUT_HELP["flt3"])
+                    sex = gr.Radio(["Female", "Male"], value="Male", label="Sex", info=INPUT_HELP["sex"])
+                with gr.Row():
+                    age = gr.Number(72, label="Age (MGUS)", info=INPUT_HELP["age"]); hgb = gr.Number(11.8, label="Haemoglobin g/dL (MGUS)", info=INPUT_HELP["mgus_hgb"])
+                    creat = gr.Number(1.1, label="Creatinine mg/dL (MGUS)", info=INPUT_HELP["creat"]); mspike = gr.Number(1.9, label="M-spike g/dL (MGUS)", info=INPUT_HELP["mspike"])
+                own_run = gr.Button("Run agents", variant="primary")
+                own_out = gr.Markdown()
+                own_steps = gr.Dataframe(label="Step by step: what each agent did", wrap=True)
+                own_report = gr.Textbox(label="Draft report for the clinician", lines=14)
+                with gr.Accordion("What do these words mean? (glossary)", open=False):
+                    gr.Markdown(glossary_md())
+                own_run.click(run_own, [use_fbc, use_film, use_aml, use_mgus, *fbc_inputs, flt3, sex, age, hgb, creat, mspike],
+                              [own_out, own_report, own_steps])
+            with gr.Tab("4. Clinician sign-off", id="sign"):
+                gr.Markdown("The AI only drafts. A named clinician must approve, amend or reject the most recent case. "
+                            "Every decision is added to the tamper-evident record.")
+                who = gr.Textbox(label="Responsible clinician"); dec = gr.Radio(["approve", "amend", "reject"], value="approve", label="Decision")
+                note = gr.Textbox(label="Note (e.g. reason for amending)")
+                btn = gr.Button("Record decision", variant="primary"); out = gr.Markdown()
+                signed_steps = gr.Dataframe(label="Updated record", wrap=True)
+                btn.click(sign, [who, dec, note], [out, signed_steps])
+                gr.Markdown("#### Tamper test\nSee what happens if someone secretly edits the record afterwards.")
+                tbtn = gr.Button("Run tamper test"); tout = gr.Markdown()
+                tbtn.click(tamper, None, tout)
+            with gr.Tab("5. Model evidence", id="evid"):
+                gr.Markdown("How each tool performed on public test data (details in the ABH 2027 paper and on GitHub).")
+                gr.Dataframe(evidence_table(), wrap=True)
+                gr.Markdown("**What the scores mean** (hover or tap): " + ", ".join(
+                    tip(t) for t in ("macro-F1", "C-index", "hazard ratio", "PSI", "drift", "confidence", "defer")) +
+                    ". Each tool was tested on data it had never seen; the **Datasets** tab says where that data came from.")
+            with gr.Tab("6. Datasets", id="data"):
+                gr.Markdown(datasets_md())
+            with gr.Tab("7. ROI calculator", id="roi"):
+                gr.Markdown("Estimate the savings for a laboratory. All defaults are assumptions; change them to your own figures.")
+                a = gr.Slider(0.05, 0.25, 0.12, label="Share of blood counts needing a manual film", info="E.g. 0.12 means 12 in every 100 blood counts need a person to look at a film.")
+                b = gr.Slider(0.1, 0.7, 0.4, label="Time saved per film with AI pre-classification", info="E.g. 0.4 means each film review takes 40% less time.")
+                c = gr.Number(150000, label="Set-up cost (£)"); d = gr.Number(100000, label="Annual running cost (£)")
+                rb = gr.Button("Calculate", variant="primary"); ro = gr.Markdown()
+                rb.click(roi_view, [a, b, c, d], ro)
+            with gr.Tab("8. Feedback", id="fb"):
+                gr.Markdown("Your view matters most on **usefulness** and **what a real tool would need**.")
+                role = gr.Dropdown(["Haematologist", "Biomedical scientist", "GP", "Other clinician", "Researcher", "Other"], label="Your role")
+                useful = gr.Slider(1, 5, 3, step=1, label="How useful could this be? (1 not at all, 5 very)")
+                clear = gr.Slider(1, 5, 3, step=1, label="How clear was it to use? (1 confusing, 5 very clear)")
+                best = gr.Textbox(label="Most useful feature")
+                missing = gr.Textbox(label="What would a real tool need? What is missing?", lines=3)
+                would = gr.Radio(["Yes", "Maybe", "No"], label="Would you use a validated version in practice?")
+                fb = gr.Button("Prepare my feedback", variant="primary")
+                fb_out = gr.Textbox(label="Copy this and email it", lines=10)
+                fb.click(feedback_text, [role, useful, clear, best, missing, would], fb_out)
+        # jump buttons: top bar and Start-page cards switch tabs; quick-start cards also load and run a scenario
+        for k, b in nav.items():
+            b.click(lambda k=k: gr.Tabs(selected=k), None, tabs)
+        for b, k in [(c_scen, "scen"), (c_own, "own"), (c_sign, "sign"), (c_evid, "evid"), (c_data, "data"), (c_roi, "roi")]:
+            b.click(lambda k=k: gr.Tabs(selected=k), None, tabs)
+        for b, num in [(q_full, 10), (q_unsure, 2), (q_safe, 4)]:
+            name = list(SCENARIOS)[num - 1]
+            b.click(lambda name=name: (gr.Tabs(selected="scen"), name, scenario_info(name)), None,
+                    [tabs, sc_name, sc_info]).then(run_scenario, sc_name, [sc_out, sc_report, sc_steps])
     go.click(lambda ok: (gr.update(visible=not ok), gr.update(visible=ok)), agree, [consent, tool])
 
 if __name__ == "__main__":
