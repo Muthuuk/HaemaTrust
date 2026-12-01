@@ -72,8 +72,15 @@ class FBCTriageAgent:
         out.update(urgent_rules=urgent, reflex_tests=reflex)
         case.findings["fbc"] = out
         if out["defer_to_human"]:
+            top2 = sorted(out["probabilities"].items(), key=lambda kv: -kv[1])[:2]
+            why = []
+            if len(out["prediction_set"]) != 1:
+                why.append("no single pattern is certain enough (most likely: " +
+                           " or ".join(f"{k} {v:.0%}" for k, v in top2) + ")")
+            if out["ood"]:
+                why.append("this blood count looks unlike the data the model learned from")
             case.flags.append({"agent": self.name, "level": "defer",
-                               "msg": f"Uncertain FBC pattern {out['prediction_set']} or unusual input - BMS/haematologist review"})
+                               "msg": "; ".join(why).capitalize() + " - biomedical scientist / haematologist review"})
         for u in urgent:
             case.flags.append({"agent": self.name, "level": "urgent", "msg": u})
         log.add(self.name, "fbc_triage", {k: out[k] for k in ("label", "probability", "prediction_set", "ood")})
