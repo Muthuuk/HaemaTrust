@@ -169,3 +169,21 @@ def data_behind(parts) -> str:
 
 def glossary_md() -> str:
     return "\n".join(f"- **{k}**: {v}" for k, v in GLOSSARY.items())
+
+
+# YouTube ID of the 90-second guided tour shown at the top of the app (empty string hides the player).
+TOUR_VIDEO_ID = "TOePRFUHpW0"
+
+
+def tour_embed(video_id: str = TOUR_VIDEO_ID, title: str = "HaemaTrust: 90-second guided tour") -> str:
+    """HTML for a responsive 16:9 YouTube player, or "" when no video is set.
+
+    Uses youtube-nocookie.com so no tracking cookies are set until the viewer presses play.
+    """
+    if not video_id:
+        return ""
+    return (f'<div class="tour"><div class="tour-frame"><iframe src="https://www.youtube-nocookie.com/embed/{video_id}?rel=0" '
+            f'title="{title}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" '
+            f'allowfullscreen></iframe></div>'
+            f'<p class="tour-link">Cannot see the video? <a href="https://youtu.be/{video_id}" target="_blank" '
+            f'rel="noopener">Watch it on YouTube</a>.</p></div>')

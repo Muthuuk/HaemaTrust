@@ -24,3 +24,15 @@ def test_tips_added_once_per_term_and_not_nested():
     out = add_tips("DEFER: unsure. Please defer again. MGUS and M-spike.")
     assert out.count("class='tip'") == 3
     assert all(t in GLOSSARY for t in ("defer", "MGUS", "M-spike"))
+
+
+def test_tour_embed_shows_player_and_fallback_link():
+    from haematrust.guide import tour_embed, TOUR_VIDEO_ID
+    html = tour_embed()
+    assert TOUR_VIDEO_ID and f"youtube-nocookie.com/embed/{TOUR_VIDEO_ID}" in html
+    assert f"https://youtu.be/{TOUR_VIDEO_ID}" in html
+
+
+def test_tour_embed_hidden_without_video():
+    from haematrust.guide import tour_embed
+    assert tour_embed("") == ""

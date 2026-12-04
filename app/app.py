@@ -21,12 +21,16 @@ from haematrust.agents import Case, HaemaTrustOrchestrator, DISCLAIMER
 from haematrust.data import FBC_FEATURES
 from haematrust.scenarios import SCENARIOS, build_case, describe, STEP_TEXT, film_crops
 from haematrust import roi
-from haematrust.guide import INPUT_HELP, GLOSSARY, add_tips, tip, datasets_md, data_behind, glossary_md
+from haematrust.guide import INPUT_HELP, GLOSSARY, add_tips, tip, datasets_md, data_behind, glossary_md, tour_embed, TOUR_VIDEO_ID
 
 TOOLS = build_tools()
 ORCH = HaemaTrustOrchestrator(TOOLS)
 STATE = {}
 CSS = """
+/* guided-tour video: responsive 16:9 player, kept to a comfortable width */
+.tour {max-width: 760px; margin: 0 auto;} .tour-frame {position: relative; padding-top: 56.25%;}
+.tour-frame iframe {position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 10px;}
+.tour-link {text-align: center; font-size: 15px !important;}
 body, .gradio-container {font-size: 18px !important;} h1 {font-size: 30px !important;}
 button {font-size: 18px !important;} .look {background:#DDF1EF; padding:12px; border-radius:8px;}
 /* raised "3D" jump buttons: a darker bottom edge and shadow that press down on click */
@@ -230,6 +234,10 @@ with gr.Blocks(**BLOCKS_KW) as demo:
     with consent:
         gr.Markdown("# HaemaTrust: research demonstration\n" + DISCLAIMER +
                     "\n\nAll data are public research datasets. Do not enter real patient information.")
+        if TOUR_VIDEO_ID:
+            # Guided tour first, so new users know what to expect before they start
+            with gr.Accordion("▶ New here? Watch the 90-second guided tour", open=True):
+                gr.HTML(tour_embed())
         agree = gr.Checkbox(label="I understand this is a research tool and will not use it on real patients")
         go = gr.Button("Continue", variant="primary")
     with tool:
@@ -242,6 +250,9 @@ with gr.Blocks(**BLOCKS_KW) as demo:
                 gr.Markdown("# HaemaTrust: trustworthy AI support for blood-disease diagnosis\n"
                             "**Press a button to jump straight to a feature**, or scroll down for the full guide. "
                             "The bar at the very top also jumps to any feature from any page.")
+                if TOUR_VIDEO_ID:
+                    with gr.Accordion("▶ Watch the 90-second guided tour", open=False):
+                        gr.HTML(tour_embed())
                 with gr.Row():
                     q_full = gr.Button("▶ Run the full patient journey\nEvery agent on one patient (scenario 10)",
                                        elem_classes=["jump", "card", "go3d"])
