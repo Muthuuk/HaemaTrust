@@ -173,6 +173,8 @@ def glossary_md() -> str:
 
 # YouTube ID of the 90-second guided tour shown at the top of the app (empty string hides the player).
 TOUR_VIDEO_ID = "TOePRFUHpW0"
+# Second, shared video: why AI agents, their benefits and safety, shown with Trust-Sentinel ("" hides it).
+WHY_AGENTS_VIDEO_ID = "k60rONKJUDI"
 
 
 def tour_embed(video_id: str = TOUR_VIDEO_ID, title: str = "HaemaTrust: 90-second guided tour") -> str:

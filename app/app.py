@@ -21,7 +21,7 @@ from haematrust.agents import Case, HaemaTrustOrchestrator, DISCLAIMER
 from haematrust.data import FBC_FEATURES
 from haematrust.scenarios import SCENARIOS, build_case, describe, STEP_TEXT, film_crops
 from haematrust import roi
-from haematrust.guide import INPUT_HELP, GLOSSARY, add_tips, tip, datasets_md, data_behind, glossary_md, tour_embed, TOUR_VIDEO_ID
+from haematrust.guide import INPUT_HELP, GLOSSARY, add_tips, tip, datasets_md, data_behind, glossary_md, tour_embed, TOUR_VIDEO_ID, WHY_AGENTS_VIDEO_ID
 
 TOOLS = build_tools()
 ORCH = HaemaTrustOrchestrator(TOOLS)
@@ -238,6 +238,9 @@ with gr.Blocks(**BLOCKS_KW) as demo:
             # Guided tour first, so new users know what to expect before they start
             with gr.Accordion("▶ New here? Watch the 90-second guided tour", open=True):
                 gr.HTML(tour_embed())
+        if WHY_AGENTS_VIDEO_ID:
+            with gr.Accordion("▶ Why AI agents? Benefits and safety, with Trust-Sentinel", open=False):
+                gr.HTML(tour_embed(WHY_AGENTS_VIDEO_ID, "Why AI agents? Benefits and safety, with Trust-Sentinel"))
         agree = gr.Checkbox(label="I understand this is a research tool and will not use it on real patients")
         go = gr.Button("Continue", variant="primary")
     with tool:
@@ -253,6 +256,9 @@ with gr.Blocks(**BLOCKS_KW) as demo:
                 if TOUR_VIDEO_ID:
                     with gr.Accordion("▶ Watch the 90-second guided tour", open=False):
                         gr.HTML(tour_embed())
+                if WHY_AGENTS_VIDEO_ID:
+                    with gr.Accordion("▶ Why AI agents? Benefits and safety, with Trust-Sentinel", open=False):
+                        gr.HTML(tour_embed(WHY_AGENTS_VIDEO_ID, "Why AI agents? Benefits and safety, with Trust-Sentinel"))
                 with gr.Row():
                     q_full = gr.Button("▶ Run the full patient journey\nEvery agent on one patient (scenario 10)",
                                        elem_classes=["jump", "card", "go3d"])

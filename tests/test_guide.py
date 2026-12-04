@@ -36,3 +36,8 @@ def test_tour_embed_shows_player_and_fallback_link():
 def test_tour_embed_hidden_without_video():
     from haematrust.guide import tour_embed
     assert tour_embed("") == ""
+
+
+def test_why_agents_video_embeds():
+    from haematrust.guide import tour_embed, WHY_AGENTS_VIDEO_ID
+    assert WHY_AGENTS_VIDEO_ID and WHY_AGENTS_VIDEO_ID in tour_embed(WHY_AGENTS_VIDEO_ID, "Why AI agents")
