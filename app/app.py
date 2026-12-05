@@ -183,6 +183,40 @@ FEEDBACK_FORM_URL = ("https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=a
                      "&r2f3eb0c5080a474b989b28d08591d169=%22HaemaTrust%22")
 
 
+# Anonymous usage counting with GoatCounter (goatcounter.com): page visits and button clicks for each app,
+# with no cookies and no personal data. Visits are counted as "<app>/home" and clicks as "<app>/click/<button label>".
+GOATCOUNTER_URL = "https://muthu-ai-apps.goatcounter.com/count"
+
+
+def usage_head(app_key: str) -> str:
+    """Script tags for the page <head> that count visits and button clicks for this app."""
+    return ("<script>window.goatcounter={path:function(p){return '" + app_key + "'+(p==='/'?'/home':p);}};"
+            "document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button,a');"
+            "if(!b||!window.goatcounter||!window.goatcounter.count)return;"
+            "var t=(b.innerText||b.getAttribute('aria-label')||'').replace(/\\s+/g,' ').trim().slice(0,60);"
+            "if(t)window.goatcounter.count({path:'" + app_key + "/click/'+t,title:t,event:true});});</script>"
+            '<script data-goatcounter="' + GOATCOUNTER_URL + '" async src="https://gc.zgo.at/count.js"></script>')
+
+
+def usage_blocks_kw(app_key: str) -> dict:
+    """Gradio 4 and 5 take extra <head> tags in gr.Blocks(); Gradio 6 takes them in launch() (see usage_launch_patch)."""
+    import inspect
+    return {"head": usage_head(app_key)} if "head" in inspect.signature(gr.Blocks.__init__).parameters else {}
+
+
+def usage_launch_patch(demo, app_key: str) -> None:
+    """On Gradio 6, add the counting tags to every demo.launch() call, wherever the app is launched from."""
+    import inspect
+    if "head" not in inspect.signature(gr.Blocks.launch).parameters:
+        return
+    original = demo.launch
+
+    def launch(*args, **kwargs):
+        kwargs["head"] = (kwargs.get("head") or "") + usage_head(app_key)
+        return original(*args, **kwargs)
+    demo.launch = launch
+
+
 def feedback_text(role, useful, clear, best, missing, would_use):
     return (f"Subject: HaemaTrust evaluation feedback\n\nRole: {role}\nUsefulness (1-5): {useful}\nClarity (1-5): {clear}\n"
             f"Most useful feature: {best}\nWhat a real tool would need / what is missing: {missing}\n"
@@ -228,12 +262,13 @@ GR_MAJOR = int(gr.__version__.split(".")[0])
 BLOCKS_KW = {"title": "HaemaTrust"} if GR_MAJOR >= 6 else {"title": "HaemaTrust", "css": CSS}
 FIRST = list(SCENARIOS)[0]
 
-with gr.Blocks(**BLOCKS_KW) as demo:
+with gr.Blocks(**BLOCKS_KW, **usage_blocks_kw("haematrust")) as demo:
+    usage_launch_patch(demo, "haematrust")
     consent = gr.Column(visible=True)
     tool = gr.Column(visible=False)
     with consent:
         gr.Markdown("# HaemaTrust: research demonstration\n" + DISCLAIMER +
-                    "\n\nAll data are public research datasets. Do not enter real patient information.")
+                    "\n\nAll data are public research datasets. Do not enter real patient information. Anonymous visit counts and button clicks are collected to see how the app is used (no cookies, no personal data).")
         if TOUR_VIDEO_ID:
             # Guided tour first, so new users know what to expect before they start
             with gr.Accordion("▶ New here? Watch the 90-second guided tour", open=True):
