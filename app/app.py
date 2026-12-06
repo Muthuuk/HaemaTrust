@@ -12,6 +12,7 @@ Version 1.2 adds raised jump buttons (top bar and Start page), a Datasets tab
 scenario, help text under every input box and hover/tap tips on result terms."""
 from __future__ import annotations
 import os, sys
+import pathlib
 from pathlib import Path
 import gradio as gr
 import pandas as pd
@@ -217,6 +218,34 @@ def usage_launch_patch(demo, app_key: str) -> None:
     demo.launch = launch
 
 
+# ---------------------------------------------------------------------------
+# My blood test results: a shared widget (bloodtests.js, next to this file) that reads a PDF or photo of a
+# blood test report, or typed numbers, and explains each result in plain English. It runs entirely in the
+# user's browser: the report is never uploaded to this server, saved or sent anywhere.
+_BLOODTESTS_JS = pathlib.Path(__file__).with_name("bloodtests.js")
+
+
+def bloodtest_head() -> str:
+    """The widget's script for the page head (empty if the file is missing, so the app still starts)."""
+    try:
+        code = _BLOODTESTS_JS.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    return "<script>" + code.replace("</script", "<\\/script") + "\nBloodTests.autoMount();</script>"
+
+
+def bloodtest_panel(app_key: str):
+    """Place the widget here; the script in the page head fills it in when it appears on screen."""
+    return gr.HTML(f'<div class="bt-root" data-app="{app_key}" style="--bt-accent:#B03A2E"></div>')
+
+
+_usage_head_counting = usage_head
+
+
+def usage_head(app_key: str) -> str:  # noqa: F811 - the counting tags plus the blood test widget
+    return _usage_head_counting(app_key) + bloodtest_head()
+
+
 def feedback_text(role, useful, clear, best, missing, would_use):
     return (f"Subject: HaemaTrust evaluation feedback\n\nRole: {role}\nUsefulness (1-5): {useful}\nClarity (1-5): {clear}\n"
             f"Most useful feature: {best}\nWhat a real tool would need / what is missing: {missing}\n"
@@ -310,6 +339,8 @@ with gr.Blocks(**BLOCKS_KW, **usage_blocks_kw("haematrust")) as demo:
                     c_data = gr.Button("🗂️ Datasets\nWhere the data came from and why", elem_classes=["jump", "card"])
                     c_roi = gr.Button("💷 ROI calculator\nSavings for a laboratory", elem_classes=["jump", "card"])
                 gr.Markdown(START_MD)
+            with gr.Tab("🩸 My blood tests", id="blood"):
+                bloodtest_panel("haematrust")
             with gr.Tab("2. Guided scenarios", id="scen"):
                 gr.Markdown("Pick a ready-made case. Each one shows a different capability and tells you what to look for.")
                 sc_name = gr.Dropdown(list(SCENARIOS), value=FIRST, label="Scenario")
