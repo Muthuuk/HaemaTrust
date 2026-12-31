@@ -1,4 +1,4 @@
-# My blood test results
+# Blood test results are read as printed, or queried
 
-New **My blood test results** tool. Upload a PDF from the NHS App or a hospital, photos or screenshots of results (several at once), or type the numbers. Each result is explained in plain English: what the test measures, whether it is in the usual range (the lab's own range when printed, otherwise a typical UK adult range), what it can mean and what to do. Results needing same-day advice come first, with NHS 111 and 999 guidance. It reads NHS App screens correctly and uses the newest result when a test appears twice. Reports are read only in the user's browser: nothing is uploaded, saved or sent.
+Correction to **My blood test results**. A result printed with a thousands comma was misread: for example "1,200" was read as 1.2 and could be explained as low when it was high. Results such as "1,200", "1 200", ">2,000" and "<5", or with their unit, are now read correctly. A negative value, or a cell count printed per microlitre ("7,500" or "2,50,000"), is queried instead of being explained. Anything that cannot be read safely is shown back to the user and not explained.
 Research and teaching demonstrator, not a medical device.
